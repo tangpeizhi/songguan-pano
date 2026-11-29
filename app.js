@@ -27,7 +27,7 @@ const LITE_MODE = (navigator.connection && navigator.connection.saveData) ||
 /* 场景清单：开场视角、看点、文案都按画面逐张校对过 */
 const SCENES = [
   {
-    id: 's0', name: '南门大道', latin: 'South Gate Ave.',
+    id: 's0', name: '南门校门口', latin: 'South Gate',
     desc: '两条林荫路在门前合拢，正对着教学区的中轴。',
     yaw: 175, pitch: -10, hfov: 100,
     spots: [
@@ -37,8 +37,8 @@ const SCENES = [
     ]
   },
   {
-    id: 's1', name: '钟楼环岛', latin: 'Clock Tower',
-    desc: '钟楼立在中轴交汇处，一圈弧形楼把它围在中间。',
+    id: 's1', name: '钟楼广场', latin: 'Clock Tower Plaza',
+    desc: '一进门便望见钟楼立在中轴交汇处，一圈弧形楼把它围在中间。',
     yaw: -140, pitch: -8, hfov: 100,
     spots: [
       { label: '钟楼',     yaw: -147, pitch: -2 },
@@ -47,7 +47,7 @@ const SCENES = [
     ]
   },
   {
-    id: 's2', name: '蓝色跑道', latin: 'Blue Track',
+    id: 's2', name: '绿茵操场', latin: 'Grand Field',
     desc: '一整座操场铺着海一般的蓝，看台在树影里张开。',
     yaw: 170, pitch: -12, hfov: 100,
     spots: [
@@ -57,17 +57,17 @@ const SCENES = [
     ]
   },
   {
-    id: 's3', name: '弧形教学楼', latin: 'Crescent Hall',
-    desc: '红砖长廊绕成一道新月，屋顶铺满光伏板，围着一汪湖水。',
+    id: 's3', name: '南区广场', latin: 'South Plaza',
+    desc: '红砖长廊围出一泓湖水，初二初三的教室就排在这道新月里。',
     yaw: 180, pitch: -12, hfov: 100,
     spots: [
-      { label: '弧形楼', yaw: 178, pitch: -6  },
+      { label: '初二初三楼', yaw: 178, pitch: -6  },
       { label: '环湖',   yaw: 90,  pitch: -14 },
       { label: '教学区', yaw: -40, pitch: -10 }
     ]
   },
   {
-    id: 's4', name: '运动场', latin: 'Sports Ground',
+    id: 's4', name: '小运动场', latin: 'Small Field',
     desc: '红砖教学楼贴着跑道，球场和篮架沿着一侧排开。',
     yaw: 45, pitch: -16, hfov: 100,
     spots: [
@@ -77,22 +77,22 @@ const SCENES = [
     ]
   },
   {
-    id: 's5', name: '球场群', latin: 'Courts',
-    desc: '成排的蓝色球场被宿舍楼与香樟半抱着。',
+    id: 's5', name: '宿舍区', latin: 'Dormitory Court',
+    desc: '成排的蓝色球场被宿舍楼与香樟半抱着，楼下卧着一座羽毛球馆。',
     yaw: 0, pitch: -20, hfov: 100,
     spots: [
       { label: '球场群', yaw: 20,  pitch: -44 },
-      { label: '操场',   yaw: 175, pitch: -12 },
+      { label: '宿舍楼群', yaw: 175, pitch: -12 },
       { label: '滨湖',   yaw: 95,  pitch: -10 }
     ]
   },
   {
-    id: 's6', name: '红土跑道', latin: 'Terra Track',
-    desc: '红土跑道沿着一片湖摆开，教学楼在树后起伏。',
+    id: 's6', name: '学生食堂', latin: 'The Canteen',
+    desc: '红土跑道沿湖铺开，饭堂与初二初三的教学楼在树后错落。',
     yaw: -20, pitch: -16, hfov: 100,
     spots: [
       { label: '红土跑道', yaw: 0,   pitch: -52 },
-      { label: '校舍',     yaw: -70, pitch: -8  },
+      { label: '初二初三教室', yaw: -70, pitch: -8  },
       { label: '湖岸',     yaw: 110, pitch: -10 }
     ]
   }
@@ -549,14 +549,16 @@ function bumpActivity() {
   }
 }
 
-/* ─────────────── 留言墙 ─────────────── */
+/* ─────────────── 留言星河 ─────────────── */
 
 const Wall = {
   sb: null,
   online: false,
   data: [],
   busy: false,
-  opened: false,
+  queue: [],          // 下落队列（洗牌后的 data 快照）
+  fallTimer: 0,       // 下落节拍器
+  stars: null,        // 星空渲染句柄 { stop }
 
   init() {
     if (window.supabase && window.supabase.createClient) {
@@ -570,16 +572,9 @@ const Wall = {
   },
 
   bind() {
-    // 移动端把状态条挂到发布按钮下方，桌面端保留在侧栏底部
-    this.statusHome = $('#wall-status').parentElement;
     $('#btn-wall').addEventListener('click', () => this.open());
     $('#wall-fab').addEventListener('click', () => this.open());
     $$('[data-close]').forEach(el => el.addEventListener('click', () => this.close()));
-    $('#btn-refresh').addEventListener('click', (e) => {
-      e.currentTarget.classList.add('spin');
-      setTimeout(() => e.currentTarget.classList.remove('spin'), 820);
-      this.load(true);
-    });
     $('#compose').addEventListener('submit', (e) => { e.preventDefault(); this.post(); });
     $('#f-text').addEventListener('input', () => this.countChars());
     document.addEventListener('keydown', (e) => {
@@ -611,16 +606,14 @@ const Wall = {
   open() {
     const w = $('#wall');
     if (w.classList.contains('open')) return;
-    const st = $('#wall-status');
-    if (window.innerWidth <= 860 && st && st.parentElement !== $('.compose')) {
-      $('.compose').appendChild(st);
-    }
     w.classList.add('open');
     w.setAttribute('aria-hidden', 'false');
     document.body.classList.add('wall-open');
-    this.opened = true;
     this.load();
-    setTimeout(() => $('#f-nick').focus({ preventScroll: true }), 420);
+    this.startShow();
+    if (!isTouch) {
+      setTimeout(() => $('#f-text').focus({ preventScroll: true }), 480);
+    }
   },
 
   close() {
@@ -628,12 +621,10 @@ const Wall = {
     w.classList.remove('open');
     w.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('wall-open');
+    this.stopShow();
   },
 
-  async load(force = false) {
-    if ($('#notes').children.length) {
-      $('#wall-skeleton').hidden = true;
-    }
+  async load() {
     if (!this.sb) return this.loadLocal();
     try {
       const { data, error } = await this.sb
@@ -644,8 +635,8 @@ const Wall = {
         .limit(200);
       if (error) throw error;
       this.data = data || [];
-      this.setStatus('已连接 · 消息实时可见', true);
-      this.render();
+      this.setStatus('已连接 · 留言会实时化作流星', true);
+      this.afterData();
     } catch (err) {
       console.warn('[wall] remote failed, fallback to local', err);
       this.setStatus('服务暂不可用 · 本地模式', false);
@@ -663,37 +654,210 @@ const Wall = {
     });
     this.sb = null;
     $('#btn-post span').textContent = '存到本地';
-    this.render();
+    this.afterData();
   },
 
-  render() {
-    const notes = $('#notes');
-    const empty = $('#wall-empty');
-    const sk = $('#wall-skeleton');
-    sk.hidden = true;
-    notes.replaceChildren();
+  /* 数据就绪后：更新计数 + 刷新队列/静态视图 */
+  afterData() {
+    this.updateCounts();
+    if ($('#wall').classList.contains('open')) {
+      if (LITE_MODE) this.renderStatic();
+      else this.queue = this.shuffle(this.data.slice());
+    }
+  },
 
-    const list = this.data;
-    $('#wall-total').textContent = `${list.length} 条留言`;
+  updateCounts() {
+    const n = this.data.length;
+    $('#wall-total').textContent = n ? String(n) : '—';
     const badge = $('#wall-count-badge'), fabN = $('#wall-fab-n');
-    if (list.length) {
-      badge.hidden = false; badge.textContent = list.length > 99 ? '99+' : list.length;
-      fabN.hidden = false; fabN.textContent = list.length > 99 ? '99+' : list.length;
+    if (n) {
+      badge.hidden = false; badge.textContent = n > 99 ? '99+' : n;
+      fabN.hidden = false; fabN.textContent = n > 99 ? '99+' : n;
     } else {
       badge.hidden = true; fabN.hidden = true;
     }
+  },
 
-    if (!list.length) {
-      notes.hidden = true;
-      empty.hidden = false;
+  /* ── 星河编排 ── */
+
+  startShow() {
+    if (LITE_MODE) {
+      $('#wall').classList.add('static');
+      this.renderStatic();
       return;
     }
-    empty.hidden = true;
-    notes.hidden = false;
+    this.startStars();
+    this.queue = this.shuffle(this.data.slice());
+    this.fallTimer = setInterval(() => this.tickFall(), 1900);
+    // 开幕三连星
+    this.spawnNote(this.nextMsg());
+    setTimeout(() => this.spawnNote(this.nextMsg()), 600);
+    setTimeout(() => this.spawnNote(this.nextMsg()), 1300);
+  },
 
+  stopShow() {
+    clearInterval(this.fallTimer);
+    this.fallTimer = 0;
+    if (this.stars) { this.stars.stop(); this.stars = null; }
+    $('#wall-fall').replaceChildren();
+    const grid = $('#static-notes');
+    if (grid) grid.remove();
+    $('#wall').classList.remove('static');
+  },
+
+  shuffle(a) {
+    const r = a.slice();
+    for (let i = r.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [r[i], r[j]] = [r[j], r[i]];
+    }
+    return r;
+  },
+
+  nextMsg() {
+    if (!this.queue.length) this.queue = this.shuffle(this.data.slice());
+    return this.queue.shift() || null;
+  },
+
+  tickFall() {
+    if ($('#wall-fall').childElementCount > 16) return;   // 满屏上限，保持星空通透
+    this.spawnNote(this.nextMsg());
+  },
+
+  spawnNote(m, fresh = false) {
+    if (!m) return;
+    const layer = $('#wall-fall');
+    if (!layer) return;
+    const vw = layer.clientWidth || window.innerWidth;
+
+    const el = document.createElement('div');
+    el.className = 'fall-note' + (fresh ? ' fresh' : '');
+    const w = Math.round(Math.min(fresh ? 320 : 210 + Math.random() * 110, vw - 28));
+    const xMax = Math.max(2, 94 - (w / vw) * 100);
+    el.style.setProperty('--x', (2 + Math.random() * xMax).toFixed(2) + '%');
+    el.style.setProperty('--w', w + 'px');
+    el.style.setProperty('--fall', (fresh ? 13 : 10 + Math.random() * 7).toFixed(2) + 's');
+    el.style.setProperty('--delay', fresh ? '0s' : (Math.random() * 1.2).toFixed(2) + 's');
+    el.style.setProperty('--sway', ((Math.random() - 0.5) * 90).toFixed(1) + 'px');
+    el.style.setProperty('--swaydur', (4.5 + Math.random() * 3).toFixed(2) + 's');
+    el.style.setProperty('--rot', ((Math.random() - 0.5) * 5).toFixed(2) + 'deg');
+    el.style.setProperty('--op', (0.82 + Math.random() * 0.18).toFixed(2));
+
+    const swing = document.createElement('div');
+    swing.className = 'swing';
+    swing.appendChild(this.noteEl(m, this.data.indexOf(m)));
+    el.appendChild(swing);
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 22000);
+  },
+
+  /* ── 星空：缓慢漂移的星 + 偶发流星 ── */
+
+  startStars() {
+    const canvas = $('#wall-stars');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let W = 0, H = 0, raf = 0;
+    let stars = [];
+    let shoots = [];
+    let nextShoot = performance.now() + 2400;
+
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = canvas.clientWidth; H = canvas.clientHeight;
+      canvas.width = Math.max(1, W * dpr);
+      canvas.height = Math.max(1, H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const n = Math.round(Math.min(180, (W * H) / 8500));
+      stars = Array.from({ length: n }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        r: 0.3 + Math.random() * 1.4,
+        a: 0.22 + Math.random() * 0.55,
+        tw: 0.4 + Math.random() * 1.7,   // 闪烁角速度
+        ph: Math.random() * Math.PI * 2,
+        vy: 2 + Math.random() * 5,       // 每秒下漂像素
+        vx: -(Math.random() * 2)
+      }));
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const draw = (t) => {
+      const dts = 0.016;                 // 按帧计的近似步长（视觉用，无需精确）
+      ctx.clearRect(0, 0, W, H);
+
+      for (const s of stars) {
+        s.x += s.vx * dts; if (s.x < -2) s.x = W + 2;
+        s.y += s.vy * dts; if (s.y > H + 2) s.y = -2;
+        const a = Math.max(0, s.a * (0.66 + 0.34 * Math.sin(t * 0.001 * s.tw + s.ph)));
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(205, 224, 255, ${a.toFixed(3)})`;
+        ctx.fill();
+      }
+
+      if (t > nextShoot) {
+        nextShoot = t + 5200 + Math.random() * 8000;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        shoots.push({
+          x: W * (0.25 + Math.random() * 0.5),
+          y: H * (0.05 + Math.random() * 0.2),
+          vx: dir * (420 + Math.random() * 260),
+          vy: 260 + Math.random() * 160,
+          life: 0.9, max: 0.9
+        });
+      }
+      shoots = shoots.filter(sh => {
+        sh.life -= dts;
+        if (sh.life <= 0) return false;
+        sh.x += sh.vx * dts; sh.y += sh.vy * dts;
+        const fade = Math.sin((sh.life / sh.max) * Math.PI);
+        const tx = sh.x - sh.vx * 0.13, ty = sh.y - sh.vy * 0.13;
+        const grad = ctx.createLinearGradient(sh.x, sh.y, tx, ty);
+        grad.addColorStop(0, `rgba(195, 236, 255, ${(0.85 * fade).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(195, 236, 255, 0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(sh.x, sh.y); ctx.lineTo(tx, ty);
+        ctx.stroke();
+        return true;
+      });
+
+      raf = requestAnimationFrame(draw);
+    };
+
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      ctx.clearRect(0, 0, W, H);
+    };
+    this.stars = { stop };
+    raf = requestAnimationFrame(draw);
+  },
+
+  /* ── 静态降级（减弱动效偏好）：网格视图 ── */
+
+  renderStatic() {
+    let grid = $('#static-notes');
+    if (!grid) {
+      grid = document.createElement('div');
+      grid.id = 'static-notes';
+      $('#wall').appendChild(grid);
+    }
+    grid.replaceChildren();
+    if (!this.data.length) {
+      const empty = document.createElement('p');
+      empty.className = 'static-empty';
+      empty.textContent = '这片星空还空着，第一颗星留给你。';
+      grid.appendChild(empty);
+      return;
+    }
     const frag = document.createDocumentFragment();
-    list.forEach((m, i) => frag.appendChild(this.noteEl(m, i)));
-    notes.appendChild(frag);
+    this.data.forEach((m, i) => frag.appendChild(this.noteEl(m, i)));
+    grid.appendChild(frag);
   },
 
   noteEl(m, i) {
@@ -759,7 +923,7 @@ const Wall = {
 
     const finish = (ok, msg) => {
       this.busy = false;
-      btn.querySelector('span').textContent = this.sb ? '写到墙上' : '存到本地';
+      btn.querySelector('span').textContent = this.sb ? '投进星河' : '存到本地';
       this.countChars();
       if (ok) {
         store.set(RATE_KEY, Date.now());
@@ -769,16 +933,22 @@ const Wall = {
       }
     };
 
+    const afterPosted = (item) => {
+      this.data.unshift(item);
+      this.updateCounts();
+      if ($('#wall').classList.contains('open')) {
+        if (LITE_MODE) this.renderStatic();
+        else this.spawnNote(item, true);   // 你的留言立刻化作高亮流星滑落
+      }
+    };
+
     if (this.sb) {
       try {
         const { data, error } = await this.sb.from(TABLE).insert(row).select().single();
         if (error) throw error;
         $('#f-text').value = '';
-        this.data.unshift(data);
-        this.render();
-        const first = $('#notes .note');
-        if (first) { first.classList.add('fresh'); first.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-        finish(true, '已经挂到墙上了');
+        afterPosted(data);
+        finish(true, '已投进星河 ✦');
       } catch (err) {
         console.warn('[wall] insert failed', err);
         finish(false, '发送失败，稍后再试一次');
@@ -798,10 +968,7 @@ const Wall = {
     list.push(item);
     store.set(STORE_KEY, list.slice(-200));
     $('#f-text').value = '';
-    this.data.unshift(item);
-    this.render();
-    const first = $('#notes .note');
-    if (first) first.classList.add('fresh');
+    afterPosted(item);
     finish(true, '已存到本机（服务恢复后可重发）');
   }
 };
@@ -981,6 +1148,11 @@ function boot() {
       '当前页面是直接双击打开的本地文件（地址栏以 file:// 开头），浏览器以跨域为由拦截了全部全景瓦片——页面本身没有问题，换用下面的方式打开即可。';
     $('#viewer-fail').classList.add('show');
     return;
+  }
+
+  // 支持 #wall 直达留言星河（方便测试与分享）
+  if (location.hash === '#wall') {
+    setTimeout(() => Wall.open(), 700);
   }
 
   go(0);
