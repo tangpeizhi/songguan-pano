@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07090c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="松管校园 · 七处航拍全景，可自由环视与缩放。留一句话，挂到墙上。">
+<title>松管全景 · 校园漫游</title>
+<link rel="stylesheet" href="vendor/pannellum.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="stage">
+  <div id="pano-host"></div>
+
+  <!-- 顶部 -->
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/>
+          <path d="M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>松管全景</h1>
+        <p>Songguan · Panorama</p>
+      </div>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="top-actions">
+      <button class="chip" id="btn-wall" type="button" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.4-4.2A8 8 0 1 1 21 12Z"/>
+        </svg>
+        <span class="label">留言墙</span>
+        <span class="badge" id="wall-count-badge" hidden>0</span>
+      </button>
+      <button class="chip icon-only" id="btn-keys" type="button" title="快捷键 (?)" aria-label="快捷键">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M6.5 9.5h.01M10 9.5h.01M13.5 9.5h.01M17 9.5h.01M6.5 13h.01M10 13h.01M13.5 13h.01M17 13h.01M8 16h8"/>
+        </svg>
+      </button>
+      <button class="chip icon-only" id="btn-full" type="button" title="全屏 (F)" aria-label="全屏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 场景标题 -->
+
+  <!-- 右侧工具 -->
+  <aside id="tools">
+    <button class="tool" id="btn-rotate" type="button" title="自动环绕 (R)" aria-label="自动环绕" aria-pressed="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+      </svg>
+    </button>
+    <button class="tool zoom" id="btn-zoom-in" type="button" title="放大 (+)" aria-label="放大">+</button>
+    <button class="tool zoom" id="btn-zoom-out" type="button" title="缩小 (−)" aria-label="缩小">−</button>
+    <div class="divider"></div>
+    <button class="tool" id="btn-orient" type="button" title="陀螺仪" aria-label="陀螺仪" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3.2"/>
+        <path d="M12 4v2M12 18v2"/>
+      </svg>
+    </button>
+    <button class="tool" id="btn-immerse" type="button" title="沉浸模式 (I)" aria-label="沉浸模式">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>
+      </svg>
+    </button>
+  </aside>
+
+  <button class="chip icon-only" id="immersive-exit" type="button" title="退出沉浸 (Esc)">✕</button>
+
+  <!-- 首次提示 -->
+  <div id="hint">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="M9 12h6"/><path d="M12 9v6"/>
+    </svg>
+    <span>拖动环视 · 双指缩放 · 点看点跳转</span>
+  </div>
+
+  <!-- 底部导航 -->
+  <nav id="dock">
+    <div class="dock-inner">
+      <div style="position:relative;flex:1;min-width:0;display:flex;align-items:center;">
+        <button class="nav-arrow prev" id="btn-prev" type="button" aria-label="上一个场景" title="上一个 (←)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <div class="scene-nav" id="scene-nav" role="tablist" aria-label="场景"></div>
+        <button class="nav-arrow next" id="btn-next" type="button" aria-label="下一个场景" title="下一个 (→)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+      <div class="dock-side">
+        <div class="dock-count"><b id="dc-cur">01</b> / <span id="dc-total">07</span></div>
+        <button class="dock-autoplay" id="btn-autoplay" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+          <span>自动巡览</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 留言墙入口悬浮 -->
+  <button id="wall-fab" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 4.8A1.8 1.8 0 0 1 5.8 3h12.4A1.8 1.8 0 0 1 20 4.8v10.4A1.8 1.8 0 0 1 18.2 17H9l-5 4V4.8Z"/>
+      <path d="M8 8.5h8M8 12h5"/>
+    </svg>
+    <span>留言墙</span>
+    <span class="n" id="wall-fab-n" hidden>0</span>
+  </button>
+
+  <!-- 首次加载 -->
+  <div id="veil">
+    <div class="blurbg" id="veil-bg"></div>
+    <div class="scrim"></div>
+    <div class="veil-inner">
+      <div class="veil-ring">
+        <svg viewBox="0 0 54 54" aria-hidden="true">
+          <circle class="track" cx="27" cy="27" r="23.5" fill="none" stroke-width="2.5"/>
+          <circle class="prog" id="veil-prog" cx="27" cy="27" r="23.5" fill="none" stroke-width="2.5"
+                  stroke-dasharray="147.65" stroke-dashoffset="147.65"/>
+        </svg>
+      </div>
+      <h2>正在展开全景</h2>
+      <div class="sub" id="veil-sub">首帧瓦片加载中</div>
+    </div>
+  </div>
+
+  <!-- 场景切换遮罩 -->
+  <div id="scene-veil"><div class="mini"></div></div>
+
+  <!-- 失败兜底 -->
+  <div id="viewer-fail">
+    <div class="fail-card">
+      <h2>全景没能加载出来</h2>
+      <p id="fail-reason">瓦片加载失败：请确认 <code>tiles/</code> 目录与页面在同一目录，然后刷新重试。</p>
+      <p>页面需要通过静态服务器访问（地址以 <code>http://</code> 或 <code>https://</code> 开头）。
+        直接双击打开本地文件（<code>file://</code>）时，浏览器会以跨域为由拦截全部全景瓦片，画面只剩黑色。
+        本地预览：双击工作区里的 <code>start-pano.bat</code>，或在 <code>site</code> 目录运行
+        <code>python -m http.server 8080</code>，再访问 <code>http://localhost:8080</code>。</p>
+    </div>
+  </div>
+
+  <!-- 快捷键面板 -->
+  <div id="keys">
+    <div class="keys-card">
+      <h3>快捷键</h3>
+      <div class="keys-grid">
+        <div><kbd>←</kbd><kbd>→</kbd> 左右环视</div>
+        <div><kbd>↑</kbd><kbd>↓</kbd> 抬头 / 低头</div>
+        <div><kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 切换场景</div>
+        <div><kbd>[</kbd><kbd>]</kbd> 上一个 / 下一个</div>
+        <div><kbd>+</kbd><kbd>−</kbd> 缩放</div>
+        <div><kbd>R</kbd> 自动环绕</div>
+        <div><kbd>F</kbd> 全屏</div>
+        <div><kbd>I</kbd> 沉浸模式</div>
+        <div><kbd>W</kbd> 留言墙</div>
+        <div><kbd>Esc</kbd> 关闭 / 退出</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 留言墙 ═══════════ -->
+<div id="wall" role="dialog" aria-modal="true" aria-labelledby="wall-title" aria-hidden="true">
+  <div class="backdrop" data-close></div>
+  <div class="sheet">
+    <section class="wall-side">
+      <div class="wall-head">
+        <div class="titles">
+          <div class="wall-eyebrow">Guest Wall</div>
+          <h2 id="wall-title">留言墙</h2>
+          <p>给这片天空留一句话。可以是今天的心情、对某个角落的偏爱，或只是路过时的一声招呼。</p>
+        </div>
+        <button class="chip icon-only wall-close" type="button" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <form class="compose" id="compose" autocomplete="off" novalidate>
+        <div class="field">
+          <input id="f-nick" name="nickname" type="text" maxlength="16" placeholder=" " aria-label="昵称（可选）" inputmode="text">
+          <label for="f-nick">昵称（可不填，默认匿名）</label>
+        </div>
+        <div class="field">
+          <textarea id="f-text" name="content" maxlength="140" placeholder=" " aria-label="留言内容" required></textarea>
+          <label for="f-text">想说点什么…</label>
+        </div>
+        <div class="compose-foot">
+          <span class="counter" id="counter">0 / 140</span>
+          <span class="grow"></span>
+          <button type="submit" class="btn-primary" id="btn-post">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7Z"/>
+            </svg>
+            <span>写到墙上</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="wall-rules">
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 6 9 17l-5-5"/></svg><span>每条 140 字以内；昵称可留空，默认「匿名同学」。</span></div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 4v5c0 5-3.4 8.3-8 9-4.6-.7-8-4-8-9V7l8-4Z"/></svg><span>请保持友善，不含个人隐私与不当内容；违规留言会被隐藏。</span></div>
+        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>公开可见，发布后立即上墙。</span></div>
+      </div>
+
+      <div class="wall-status" id="wall-status"><span class="dot"></span>正在连接留言服务…</div>
+    </section>
+
+    <section class="wall-main">
+      <div class="wall-main-head">
+        <span class="live"><i></i>实时</span>
+        <span class="count" id="wall-total">— 条留言</span>
+        <span class="grow"></span>
+        <button class="wall-refresh" id="btn-refresh" type="button" title="刷新" aria-label="刷新留言">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </div>
+      <div class="wall-stream" id="wall-stream">
+        <div class="wall-skeleton" id="wall-skeleton">
+          <div class="sk"></div><div class="sk"></div><div class="sk"></div>
+          <div class="sk"></div><div class="sk"></div><div class="sk"></div>
+        </div>
+        <div class="notes" id="notes" hidden></div>
+        <div class="wall-empty" id="wall-empty" hidden>
+          <div class="icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4.8A1.8 1.8 0 0 1 5.8 3h12.4A1.8 1.8 0 0 1 20 4.8v10.4A1.8 1.8 0 0 1 18.2 17H9l-5 4V4.8Z"/>
+            </svg>
+          </div>
+          <h4>这面墙还空着</h4>
+          <p>第一句话留给你了。</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="cap-layer">
+    <div id="scene-cap">
+      <div class="idx" id="sh-idx">01 / 07</div>
+      <div class="name" id="sh-name">南门大道</div>
+      <div class="desc" id="sh-desc"></div>
+    </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="vendor/pannellum.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
