@@ -65,16 +65,18 @@ npx serve site
 
 ---
 
-## 留言墙
+## 留言星河
 
-留言墙使用 Supabase 作为后端，`vendor/supabase.js` 已内置，无需额外依赖。
+留言墙（留言星河）使用 Supabase 作为后端，`vendor/supabase.js` 已内置，无需额外依赖。
 
 - 项目地址与 publishable key 写在 `app.js` 顶部的 `SUPABASE` 配置里。
-- 数据表 `wall_messages(id, nickname, content, created_at, hidden, pinned)`。
-- 行级安全策略：匿名用户可读取 `hidden = false` 的记录、可插入新记录，不能更新或删除。
+- 数据表 `messages(id, content, created_at, visitor_id)`；昵称存放在 `visitor_id` 文本列（留空即匿名同学）。
+- 行级安全策略：匿名用户可读取全部记录、可插入新记录，不能更新或删除。
 - 昵称留空时默认写入「匿名同学」，单条最多 140 字，前端有 30 秒软性频率限制。
 - 全部文本通过 `textContent` 渲染，天然免疫 XSS。
 - 未配置或离线时自动降级为本地演示数据，界面提示「本地模式」。
+- 旧表 `wall_messages`（含 13 条开发期演示数据）已弃用、不再被读取；RLS 不允许匿名删除，
+  若需物理清空，请在 Supabase Dashboard 的 SQL Editor 执行 `DELETE FROM wall_messages;`。
 
 ---
 

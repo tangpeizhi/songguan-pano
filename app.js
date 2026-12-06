@@ -12,7 +12,11 @@
 
 const SUPABASE_URL = 'https://wevrvbolhntrcofeelqt.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_GROj-f8SVAqOcdLlPijrVw_f665NmBC';
-const TABLE = 'wall_messages';
+/* 留言数据表：用旧站签名墙的 messages 表（无 nickname/pinned/hidden 列，
+   昵称存在 visitor_id 文本列里）。wall_messages 表已被弃用——它的 13 条
+   开发期演示数据不再被读取；RLS 不允许匿名删除，若要物理清空需用
+   Supabase Dashboard 或 service role key 执行 DELETE FROM wall_messages。 */
+const TABLE = 'messages';
 
 const STORE_KEY = 'sg.wall.local.v1';
 const VIEW_KEY  = 'sg.view.';
@@ -629,8 +633,7 @@ const Wall = {
     try {
       const { data, error } = await this.sb
         .from(TABLE)
-        .select('id,nickname,content,pinned,created_at')
-        .order('pinned', { ascending: false })
+        .select('id,content,created_at,visitor_id')
         .order('created_at', { ascending: false })
         .limit(200);
       if (error) throw error;
@@ -861,7 +864,8 @@ const Wall = {
   },
 
   noteEl(m, i) {
-    const nick = (m.nickname || '').trim() || '匿名同学';
+    // 兼容两种来源：本地模式的行有 nickname 字段；messages 表的行把昵称放在 visitor_id
+    const nick = String(m.nickname || m.visitor_id || '').trim() || '匿名同学';
     const el = document.createElement('article');
     el.className = 'note' + (m.pinned ? ' pinned' : '');
 
@@ -919,7 +923,8 @@ const Wall = {
     btn.disabled = true;
     btn.querySelector('span').textContent = '发送中…';
 
-    const row = { nickname: nick || null, content: text };
+    // messages 表没有 nickname 列，昵称写入 visitor_id 文本列
+    const row = { content: text, visitor_id: nick || null };
 
     const finish = (ok, msg) => {
       this.busy = false;
@@ -944,7 +949,13 @@ const Wall = {
 
     if (this.sb) {
       try {
-        const { data, error } = await this.sb.from(TABLE).insert(row).select().single();
+        let res = await this.sb.from(TABLE).insert(row).select().single();
+        // 若 RLS 政策限制 visitor_id（插入会因行级安全被拒），自动降级为匿名重发，
+        // 保证留言总能发出去
+        if (res.error && /row-level|policy|rls/i.test(String(res.error.message || res.error.code || ''))) {
+          res = await this.sb.from(TABLE).insert({ content: text }).select().single();
+        }
+        const { data, error } = res;
         if (error) throw error;
         $('#f-text').value = '';
         afterPosted(data);
